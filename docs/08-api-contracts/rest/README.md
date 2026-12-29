@@ -31,7 +31,7 @@ Contracts follow blueprint §12; derived from [`../../06-erd/database-schema.md`
 | Idempotency | `@Idempotent` on sensitive writes: `Idempotency-Key` header (UUID), `X-Idempotency: HIT/MISS`, `409 IDEMPOTENCY_IN_PROGRESS`, `422 IDEMPOTENCY_KEY_REUSED`, `503 IDEMPOTENCY_UNAVAILABLE` |
 | Caching | `@Cacheable` on public reads: `X-Cache: HIT/MISS`, tenant/user-scoped keys, 404 negative cache |
 | Money / time | Integer minor units + `currency` (`EGP`/`SAR`/`AED`); UTC timestamps; branch IANA `time_zone`; Arabic + English text |
-| Headers | `X-Correlation-ID` on every response; `X-Tenant-ID` selects active membership when a user has multiple |
+| Headers / HTTP config | `X-Correlation-ID` generated or echoed on every response; `X-Tenant-ID` selects active membership when a user has multiple; `helmet` security headers; CORS from `env.cors.origins`; extended query parser; JSON body limit 10 MB |
 
 ## Status codes
 

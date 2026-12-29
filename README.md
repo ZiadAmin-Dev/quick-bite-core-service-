@@ -6,13 +6,15 @@ Stack: Node.js + TypeScript + NestJS + Knex + PostgreSQL + Redis. DevOps/deploym
 
 ## Current state
 
-Minimal foundation only: `src/app/health` plus shared `src/lib` and `src/pkg` infrastructure. Service modules and schema migrations are **not present yet** — pending design discussion.
+Minimal foundation only: `src/app/health` plus shared `src/lib` and `src/pkg` infrastructure. Service modules and schema migrations are **not present yet** — see [`docs/06-erd/database-schema.md`](docs/06-erd/database-schema.md). 50 unit tests passing.
+
+GitHub: `https://github.com/ZiadAmin-Dev/quick-bite-core-service-`
 
 ## Setup
 
 1. `npm install`
-2. Copy `.env.example` → `.env` and set your local `DATABASE_URL`, `REDIS_URL` and JWT secrets (never commit `.env`).
-3. `npm run dev` → HTTP API on `PORT` (default 3000)
+2. Copy `.env.example` → `.env` and set `DB_PASSWORD`, `DB_NAME`, `ACCESS_SECRET`, `REFRESH_SECRET` (plus `REDIS_HOST`/`REDIS_PORT` if different; never commit `.env`).
+3. `npm run dev` → HTTP API on `PORT` (default 3000), then try `GET /v1/health/ready`
 
 ## Scripts
 

@@ -52,6 +52,17 @@ Order follows the blueprint's "Documentation before code" sequence (§20).
 
 **Phase 0 docs 1–7 for `quick-bite-core-service`: complete**, REST contracts (doc 8) written. `08-api-contracts/grpc/` and `events/`, plus doc 10, remain placeholders until implementation reaches them. Runbooks are deferred to the DevOps phase.
 
+### Implementation status (current code)
+
+Implemented so far: **foundation + health only** — no feature modules or DB migrations yet (schema design is approved/pending implementation).
+
+- Bootstrap: `src/app.ts` (`createApp()` factory), `src/server.ts` (SIGINT/SIGTERM graceful shutdown), `src/app.module.ts` (`CorrelationMiddleware`)
+- Shared infra (`src/lib`): validated `env`, colored dev logger (`pino-pretty`) / JSON prod logger, RFC 9457 `GlobalExceptionFilter`, `AppValidationPipe` (multi-field `FieldValidationError`), `ResponseInterceptor`, cursor pagination, `@Cacheable`, `@Idempotent`, `pingDb`, `pingRedis`, `AccessTokenGuard`, `assertPermission`, UUIDv7, strict IoC via `TOKENS`
+- Pure providers (`src/pkg`): `ICacheProvider` / `RedisCacheProvider`
+- Health endpoints: `/v1/health`, `/live`, `/db`, `/redis`, `/ready` (see [`08-api-contracts/rest/health.md`](08-api-contracts/rest/health.md))
+- GitHub: `https://github.com/ZiadAmin-Dev/quick-bite-core-service-` (branch `main`)
+- Tests: 50 passing (`npm test`), typecheck + build clean
+
 ## ADRs
 
 Written: [0001 stack](09-adr/0001-stack.md) · [0002 standalone services](09-adr/0002-standalone-services.md) · [0003 service layering](09-adr/0003-service-layering.md) · [0004 authentication](09-adr/0004-authentication.md) · [0005 tenancy isolation](09-adr/0005-tenancy-isolation.md) · [0006 cursor pagination](09-adr/0006-cursor-pagination.md).

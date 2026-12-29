@@ -608,13 +608,12 @@ Practice: seed millions of rows, run `EXPLAIN (ANALYZE, BUFFERS)` before and aft
 | Key | Use | TTL |
 |---|---|---|
 | `menu:{branchId}:{lang}` | Cache-aside menu | 10 min ± jitter, invalidated by events |
-| `session:{id}` / refresh deny list | Auth | token lifetime |
 | `ratelimit:{scope}:{id}` | Rate limiting | window |
 | `otp:{phone\|email}` | OTP and attempt count (password reset, phone/email verification) | 5 min |
 | `drivers:{city}` (GEO) | Live locations | freshness checked separately |
 | `ws:*` channels | Pub/Sub fan-out | none |
 
-Learn cache stampede protection (single flight), hot keys, eviction policy and what happens when Redis is down. Never trust cached prices at checkout.
+Refresh-token state (rotation, reuse detection, logout one/all devices) is durable in Postgres `identity.refresh_tokens`, **not** Redis (ADR 0004); Redis holds OTP/rate-limit counters, cache-aside data and idempotency keys. Learn cache stampede protection (single flight), hot keys, eviction policy and what happens when Redis is down. Never trust cached prices at checkout.
 
 ### 9.8 Elasticsearch
 
@@ -772,8 +771,8 @@ DTOs at every boundary (**Zod** or class-validator). Reject unknown fields. Neve
 ## 13. Security
 
 - Passwords with Argon2id. OTP rate limited per phone and IP (SMS abuse costs money).
-- Short access tokens (about 15 min), rotating refresh tokens with reuse detection.
-- **Broken object level authorization** is the biggest risk here: test that tenant A can never read tenant B's order, with automated tests for every endpoint.
+- Short access tokens (about 15 min), rotating refresh tokens with reuse detection. **Option C (ADR 0004):** both tokens travel in `__Host-` `HttpOnly`, `Secure` (prod), `SameSite=Lax` cookies via `Set-Cookie` — never in JSON bodies — with CSRF protection (`Origin`/`Referer` check or CSRF token) on all state-changing routes. Refresh token state is durable in `identity.refresh_tokens` (Postgres); **no `access_tokens` table** (access tokens remain stateless JWTs). `users.phone` is unique (nullable, E.164 normalized) so phone OTP/recovery maps to one account. Non-browser clients may also use `Authorization: Bearer`.
+- **Broken object level authorization** is the biggest risk here: test that tenant A can never read tenant B's users, members, restaurants, branches or products, with automated tests for every endpoint.
 - Payment: hosted checkout to keep card data out of scope, signed webhooks, separate secrets, audit every refund, limits for support agents. Hosted checkout reduces PCI DSS scope; it does not remove all obligations.
 - Secrets in a vault or environment injection, never in git. TLS everywhere; mTLS between services as a lab.
 - Parameterized queries, output encoding, CORS, security headers, upload validation, SSRF protection for restaurant webhooks.

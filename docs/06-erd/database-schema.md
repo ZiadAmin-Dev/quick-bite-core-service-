@@ -28,7 +28,7 @@ The 3 drawn ER diagrams (tables with columns + connecting lines) are in [`erd.md
 
 | Table | Columns |
 |---|---|
-| `users` | `id uuid PK`, `name varchar(200) NOT NULL`, `email varchar(255) NOT NULL UNIQUE`, `phone varchar(32)`, `password_hash varchar(255) NOT NULL` (Argon2id), `status varchar(32) NOT NULL DEFAULT 'ACTIVE'`, `created_at timestamptz NOT NULL DEFAULT now()`, `updated_at timestamptz NOT NULL DEFAULT now()` |
+| `users` | `id uuid PK`, `name varchar(200) NOT NULL`, `email varchar(255) NOT NULL UNIQUE`, `phone varchar(32) UNIQUE` *(nullable, E.164 normalized; UNIQUE allows multiple NULLs)*, `password_hash varchar(255) NOT NULL` (Argon2id), `status varchar(32) NOT NULL DEFAULT 'ACTIVE'`, `created_at timestamptz NOT NULL DEFAULT now()`, `updated_at timestamptz NOT NULL DEFAULT now()` |
 | `customer_addresses` | `id uuid PK`, `user_id uuid NOT NULL FK → identity.users ON DELETE CASCADE`, `label varchar(100) NOT NULL`, `type varchar(32) NOT NULL DEFAULT 'HOME'` (`HOME`/`WORK`/`OTHER`), `country_code char(2) NOT NULL`, `city varchar(120) NOT NULL`, `street varchar(255) NOT NULL`, `building varchar(100)`, `apartment_number varchar(50)`, `lat numeric(10,7)`, `lng numeric(10,7)`, `is_default boolean NOT NULL DEFAULT false`, `created_at`, `updated_at` |
 | `password_resets` | `id uuid PK`, `user_id uuid NOT NULL FK → identity.users ON DELETE CASCADE`, `otp_hash varchar(255) NOT NULL` (keyed HMAC, never plaintext), `expires_at timestamptz NOT NULL` (+5 min), `created_at`, `consumed_at timestamptz` (single-use) |
 | `refresh_tokens` | `id uuid PK`, `user_id uuid NOT NULL FK → identity.users ON DELETE CASCADE`, `token_family_id uuid NOT NULL`, `token_hash varchar(255) NOT NULL UNIQUE`, `expires_at timestamptz NOT NULL`, `revoked_at timestamptz`, `created_at` |
@@ -70,6 +70,7 @@ The 3 drawn ER diagrams (tables with columns + connecting lines) are in [`erd.md
 | Name | Definition | Why |
 |---|---|---|
 | `users_email_idx` | UNIQUE `identity.users (email)` | Login / uniqueness |
+| `users_phone_idx` | UNIQUE `identity.users (phone)` (NULLs allowed) | Phone OTP / recovery must map to one account; E.164 normalized |
 | `customer_addresses_default_idx` | UNIQUE `identity.customer_addresses (user_id) WHERE is_default` | At most one default address |
 | `password_resets_user_idx` | `identity.password_resets (user_id, created_at DESC)` | Latest OTP lookup |
 | `invites_token_hash_idx` | UNIQUE `memberships.invites (token_hash)` | Single-use invite lookup |

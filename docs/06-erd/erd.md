@@ -21,7 +21,7 @@ erDiagram
         uuid id PK
         varchar name
         varchar email UK
-        varchar phone
+        varchar phone UK
         varchar password_hash
         varchar status
         timestamptz created_at
@@ -290,7 +290,7 @@ erDiagram
 
 Key columns (blueprint rules applied to the reference field sets):
 
-- **`users`**: `id`, `name`, `email` (unique), `phone`, `password_hash` (Argon2id), `status`, `created_at`, `updated_at`. Platform admin is a **role/membership**, not a `system_role` enum driving authorization (§2).
+- **`users`**: `id`, `name`, `email` (unique), `phone` (**unique**, nullable, normalized E.164 e.g. `+2010...`, `+9665...`, `+9715...`), `password_hash` (Argon2id), `status`, `created_at`, `updated_at`. Platform admin is a **role/membership**, not a `system_role` enum driving authorization (§2).
 - **`customer_addresses`**: `id`, `user_id`, `label`, `type` (`HOME`, `WORK`, `OTHER`), `country_code`, `city`, `street`, `building`, `apartment_number`, `lat numeric(10,7)`, `lng numeric(10,7)`, `is_default`, `created_at`, `updated_at`.
 - **`password_resets`**: `id`, `user_id`, `otp_hash` (keyed hash with server-side secret — never plaintext), `expires_at` (5 min), `created_at`, `consumed_at` (single-use).
 - **`refresh_tokens`**: `id`, `user_id`, `token_family_id`, `token_hash`, `expires_at`, `revoked_at`, `created_at`.
@@ -320,8 +320,9 @@ Key columns (blueprint rules applied to the reference field sets):
 ## 3. Indexes and why they exist
 
 ```sql
--- login / uniqueness
+-- login / uniqueness (UNIQUE allows multiple NULL phones for email-only accounts)
 CREATE UNIQUE INDEX users_email_idx ON identity.users (email);
+CREATE UNIQUE INDEX users_phone_idx ON identity.users (phone);
 -- one default address per customer
 CREATE UNIQUE INDEX customer_addresses_default_idx
   ON identity.customer_addresses (user_id) WHERE is_default;

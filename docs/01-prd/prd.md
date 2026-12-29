@@ -44,8 +44,8 @@ Rule zero (§1): no concept goes in unless we can show the problem it solves, **
 
 | ID | Requirement | Note |
 |---|---|---|
-| IAM-01 | Register and log in by **email + password** | Phone OTP deferred |
-| IAM-02 | Access token + rotating refresh token; logout one or all devices | Full |
+| IAM-01 | Register and log in by **email + password** | Phone OTP deferred; `phone` unique (E.164) |
+| IAM-02 | Access token + rotating refresh token; logout one or all devices | Option C: both in `__Host-` HttpOnly `SameSite=Lax` cookies + CSRF guard (ADR 0004); refresh state in Postgres |
 | IAM-03 | Password reset (email OTP) and email verification | Single-use hashed OTP, 5-min TTL, rate limited |
 | IAM-04 | Customer profile and multiple addresses | `customer_addresses` with lat/lng; map-pin UI deferred |
 | IAM-05 | Invite staff by link, assign role and branch, revoke access immediately | Restaurant members + branch members |

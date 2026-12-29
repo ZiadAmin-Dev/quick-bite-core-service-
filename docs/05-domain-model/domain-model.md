@@ -61,6 +61,7 @@ Invariants:
 5. A product price visible to `ordering` comes from `product_branch_details.price_minor` when a row exists, otherwise the product base price (`base_price_minor`).
 6. Availability toggles are conditional updates; concurrent conflicting toggles return `409`.
 7. Sensitive actions (approvals, suspensions, invites, revocations, price changes) write `audit_log` in the same transaction.
+8. `users.email` and `users.phone` (when present, E.164 normalized) uniquely identify an account; phone OTP/recovery must resolve to exactly one user.
 
 ## 4. Permission matrix (§2 subset)
 

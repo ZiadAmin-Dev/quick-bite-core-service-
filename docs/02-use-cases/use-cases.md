@@ -12,12 +12,12 @@ Conventions: `/v1/` prefix, Problem Details (RFC 9457) errors, `X-Correlation-ID
 
 **Actor:** Guest → any user · **Permissions:** none
 
-1. Register with name, email + password (Argon2id hash) and phone → creates a plain `users` row with **no tenant membership** (or an invited account via UC-04).
-2. Log in → receive a stateless short-lived JWT access token (~15 min) and a rotating refresh token; if the user has multiple memberships, the login response includes the available tenants so the client selects the active membership context.
-3. Refresh rotates the token; reuse of an old refresh token revokes the token family (reuse detection).
-4. Logout from one device or all devices → revoke refresh token(s) in the Redis deny list.
+1. Register with name, email + password (Argon2id hash) and optional phone (unique, E.164) → creates a plain `users` row with **no tenant membership** (or an invited account via UC-04).
+2. Log in → `Set-Cookie` issues `__Host-access` (stateless JWT ~15 min) and `__Host-refresh` (rotating refresh token, state in `identity.refresh_tokens`) as `HttpOnly`, `Secure` (prod), `SameSite=Lax` cookies; if the user has multiple memberships, the response includes available tenants so the client selects the active context.
+3. Refresh (cookie + CSRF check) rotates the refresh token and issues a new cookie pair; reuse of an old refresh token revokes the whole token family (reuse detection) and clears cookies.
+4. Logout from one device or all devices (cookie + CSRF check) → revokes refresh token(s) in `identity.refresh_tokens` and expires both cookies.
 
-**Failures:** invalid credentials → `401`; reused refresh token → `401` + family revocation; rate-limited login → `429`; duplicate email → `409`.
+**Failures:** invalid credentials → `401`; reused refresh token → `401` + family revocation; rate-limited login → `429`; duplicate email or phone → `409`; missing/invalid CSRF on state-changing requests → `403 CSRF_INVALID`.
 
 ---
 

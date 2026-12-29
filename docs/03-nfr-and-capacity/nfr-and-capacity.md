@@ -64,7 +64,7 @@ Country split assumption: **Egypt 60%, Saudi 25%, UAE 15%**. Ramadan peak moves 
 | Users and addresses | 3M registered × 2 KB | ~6 GB |
 | Catalog | 5k restaurants, 12k branches, 400k products × 2 KB | ~1 GB |
 | Images (object storage, later) | 400k products × 300 KB | ~120 GB |
-| Redis menu cache (later) | 12k branches × 50 KB ≈ 600 MB; refresh deny list/counters a few hundred MB | Start with 4 GB |
+| Redis menu cache (later) | 12k branches × 50 KB ≈ 600 MB; OTP/rate-limit/idempotency keys a few hundred MB (refresh-token state is in Postgres) | Start with 4 GB |
 
 Multiply database sizes by 3–4 for replicas and backups. **Honest note (§6.4):** one well-indexed Postgres primary with replicas can handle this load; **sharding is a learning exercise, not a need.**
 

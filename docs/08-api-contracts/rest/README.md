@@ -25,7 +25,7 @@ Contracts follow blueprint §12; derived from [`../../06-erd/database-schema.md`
 | Error format | RFC 9457 Problem Details with `type`, `title`, `status`, `code`, `correlationId`; multi-field validation adds `errors: [{ field, message }]` (`AppValidationPipe` + `FieldValidationError`) |
 | Request validation | DTOs at every boundary; `whitelist`, `forbidNonWhitelisted`, `transform`; unknown fields → `400 VALIDATION_ERROR`. **Never** accept `tenant_id`, role, permission or price from client |
 | Pagination | Cursor keyset on `(created_at, id)`: `limit` (1–100, default 20), `cursor`, `sortBy` (whitelisted), `sortOrder`; `meta: { nextCursor, hasMore, count }` |
-| Auth | `Authorization: Bearer <accessToken>` (stateless JWT ~15 min); `X-Correlation-ID` propagated |
+| Auth (Option C) | `__Host-access` + `__Host-refresh` HttpOnly, `Secure` (prod), `SameSite=Lax` cookies via `Set-Cookie` (ADR 0004); Bearer header also accepted for non-browser clients; **CSRF guard required on all state-changing routes**; `X-Correlation-ID` propagated |
 | Authorization | `permission + resource scope + APPROVED tenant` on every scoped endpoint; role names never checked in code |
 | Approval gate | `403 TENANT_PENDING_APPROVAL` / `403 TENANT_SUSPENDED` |
 | Idempotency | `@Idempotent` on sensitive writes: `Idempotency-Key` header (UUID), `X-Idempotency: HIT/MISS`, `409 IDEMPOTENCY_IN_PROGRESS`, `422 IDEMPOTENCY_KEY_REUSED`, `503 IDEMPOTENCY_UNAVAILABLE` |
@@ -35,4 +35,4 @@ Contracts follow blueprint §12; derived from [`../../06-erd/database-schema.md`
 
 ## Status codes
 
-`200` OK · `201` Created · `204` No Content · `400 VALIDATION_ERROR` · `401 UNAUTHENTICATED / INVALID_ACCESS_TOKEN / INVALID_CREDENTIALS` · `403 FORBIDDEN / PERMISSION_DENIED / SCOPE_DENIED / TENANT_PENDING_APPROVAL / TENANT_SUSPENDED / TENANT_MISMATCH` · `404 NOT_FOUND` · `409 CONFLICT / IDEMPOTENCY_IN_PROGRESS` · `410 INVITE_EXPIRED` · `422 IDEMPOTENCY_KEY_REUSED` · `429 RATE_LIMITED` · `503 DB_UNAVAILABLE / CACHE_UNAVAILABLE / IDEMPOTENCY_UNAVAILABLE`
+`200` OK · `201` Created · `204` No Content · `400 VALIDATION_ERROR` · `401 UNAUTHENTICATED / INVALID_ACCESS_TOKEN / INVALID_CREDENTIALS` · `403 FORBIDDEN / PERMISSION_DENIED / SCOPE_DENIED / TENANT_PENDING_APPROVAL / TENANT_SUSPENDED / TENANT_MISMATCH / CSRF_INVALID` · `404 NOT_FOUND` · `409 CONFLICT / EMAIL_ALREADY_REGISTERED / PHONE_ALREADY_REGISTERED / IDEMPOTENCY_IN_PROGRESS` · `410 INVITE_EXPIRED` · `422 IDEMPOTENCY_KEY_REUSED` · `429 RATE_LIMITED` · `503 DB_UNAVAILABLE / CACHE_UNAVAILABLE / IDEMPOTENCY_UNAVAILABLE`

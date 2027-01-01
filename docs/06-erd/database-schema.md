@@ -8,7 +8,7 @@ Status: **ready for migration implementation** · Derived from [`erd.md`](erd.md
 |---|---|
 | Engine | PostgreSQL (one database for `quick-bite-core-service`), **4 schemas**: `identity`, `memberships`, `tenancy`, `catalog` |
 | Primary keys | `id uuid` — **UUIDv7 generated in the app** (`src/lib/utils/id.ts`), no DB default; never BIGINT serial |
-| Foreign keys | `uuid` referencing parent `id`, explicit `ON DELETE` rules; all drawn relationships are real FKs except `invites.scope_ids` (pre-acceptance snapshot) and `audit_log.actor_id`/`tenant_id` (append-only must survive deletions) |
+| Foreign keys | `uuid` referencing parent `id`, explicit `ON DELETE` rules; all drawn relationships are real FKs except `invites.scope_ids` (pre-acceptance snapshot) and `audit_log.tenant_id` (append-only must survive tenant deletion). `audit_log.actor_id` is nullable FK → `identity.users ON DELETE SET NULL` |
 | Timestamps | Mutable entities: `created_at` + `updated_at`; immutable junction/append-only tables (`role_permissions`, `member_restaurant_accesses`, `member_branch_accesses`, `password_resets`, `refresh_tokens`, `invites`, `audit_log`): `created_at` only |
 | Money | `bigint` minor units + `currency char(3)` — **never decimal/float** (§4.2) |
 | Timestamps | `timestamptz` UTC, `created_at`/`updated_at` default `now()` |
@@ -33,7 +33,7 @@ The 3 drawn ER diagrams (tables with columns + connecting lines) are in [`erd.md
 | `customer_addresses` | `id uuid PK`, `user_id uuid NOT NULL FK → identity.users ON DELETE CASCADE`, `label varchar(100) NOT NULL`, `type varchar(32) NOT NULL DEFAULT 'HOME'` (`HOME`/`WORK`/`OTHER`), `country_code char(2) NOT NULL`, `city varchar(120) NOT NULL`, `street varchar(255) NOT NULL`, `building varchar(100)`, `apartment_number varchar(50)`, `lat numeric(10,7)`, `lng numeric(10,7)`, `is_default boolean NOT NULL DEFAULT false`, `created_at`, `updated_at` |
 | `password_resets` | `id uuid PK`, `user_id uuid NOT NULL FK → identity.users ON DELETE CASCADE`, `otp_hash varchar(255) NOT NULL` (keyed HMAC, never plaintext), `expires_at timestamptz NOT NULL` (+5 min), `created_at`, `consumed_at timestamptz` (single-use) |
 | `refresh_tokens` | `id uuid PK`, `user_id uuid NOT NULL FK → identity.users ON DELETE CASCADE`, `token_family_id uuid NOT NULL`, `token_hash varchar(255) NOT NULL UNIQUE`, `expires_at timestamptz NOT NULL`, `revoked_at timestamptz`, `created_at` |
-| `audit_log` *(append-only)* | `id uuid PK`, `actor_id uuid`, `tenant_id uuid`, `action varchar(120) NOT NULL`, `target_type varchar(100) NOT NULL`, `target_id varchar(64)`, `before jsonb`, `after jsonb`, `occurred_at timestamptz NOT NULL DEFAULT now()` |
+| `audit_log` *(append-only)* | `id uuid PK`, `actor_id uuid FK → identity.users ON DELETE SET NULL` *(nullable: system actors / deleted users)*, `tenant_id uuid` *(intentional no-FK: append-only must survive tenant deletion)*, `action varchar(120) NOT NULL`, `target_type varchar(100) NOT NULL`, `target_id varchar(64)`, `before jsonb`, `after jsonb`, `occurred_at timestamptz NOT NULL DEFAULT now()` |
 
 ### `memberships`
 
@@ -88,7 +88,7 @@ The 3 drawn ER diagrams (tables with columns + connecting lines) are in [`erd.md
 2. **Timestamps:** mutable entities get `created_at` + `updated_at`; immutable junction/append-only tables get `created_at` only.
 3. **Foreign keys:** every drawn relationship is a real PostgreSQL FK. Exceptions:
    - `invites.scope_ids uuid[]` — pre-acceptance snapshot (no direct FKs because the invite exists before scope rows; converted to FK-backed access rows on acceptance).
-   - `audit_log.actor_id` / `tenant_id` — append-only audit must survive user/tenant deletion.
+   - `audit_log.tenant_id` — append-only audit must survive tenant deletion (`actor_id` **is** a nullable FK with `ON DELETE SET NULL`, so referential integrity is enforced while audit rows survive user deletion).
 4. **PostGIS:** create `location`/`polygon` columns conditionally if local Postgres has PostGIS; `lat`/`lng` numeric always exist.
 5. **`product_branch_details.stock`:** nullable placeholder, not enforced in P1 (CAT-07 is P3).
 6. **RLS:** enabled in a later hardening step once a non-owner DB role exists; every repository already scopes by `tenant_id`.

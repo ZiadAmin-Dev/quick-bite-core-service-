@@ -6,7 +6,7 @@ Status: drafted · Source of truth: [`../food-delivery-platform-blueprint.md`](.
 
 **Timestamp convention:** mutable entities have `created_at` + `updated_at`; immutable junction / append-only tables (`role_permissions`, `member_restaurant_accesses`, `member_branch_accesses`, `password_resets`, `refresh_tokens`, `invites`, `audit_log`) have `created_at` only — no `updated_at`.
 
-**FK convention:** every drawn relationship is a real PostgreSQL foreign key, except the documented exceptions: `invites.scope_ids uuid[]` (pre-acceptance snapshot, no direct FKs) and `audit_log.actor_id` / `tenant_id` (append-only audit must survive user/tenant deletion).
+**FK convention:** every drawn relationship is a real PostgreSQL foreign key, except the documented exceptions: `invites.scope_ids uuid[]` (pre-acceptance snapshot, no direct FKs) and `audit_log.tenant_id` (append-only audit must survive tenant deletion). `audit_log.actor_id` is a **nullable FK → `identity.users` with `ON DELETE SET NULL`** — referential integrity without losing audit history on account deletion.
 
 ## 1. Entity relationships (drawn tables + connections)
 
@@ -19,7 +19,7 @@ erDiagram
     USERS ||--o{ CUSTOMER_ADDRESSES : "has"
     USERS ||--o{ PASSWORD_RESETS : "requests"
     USERS ||--o{ REFRESH_TOKENS : "owns"
-    USERS ||--o{ AUDIT_LOG : "actor"
+    USERS ||--o{ AUDIT_LOG : "actor (nullable FK, ON DELETE SET NULL)"
 
     USERS {
         uuid id PK
@@ -66,7 +66,7 @@ erDiagram
     }
     AUDIT_LOG {
         uuid id PK
-        uuid actor_id
+        uuid actor_id FK
         uuid tenant_id
         varchar action
         varchar target_type

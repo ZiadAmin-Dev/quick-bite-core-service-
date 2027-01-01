@@ -2,7 +2,11 @@
 
 Status: drafted · Source of truth: [`../food-delivery-platform-blueprint.md`](../food-delivery-platform-blueprint.md) (§8.1, §9). The previous system's schema was used as a **reference for useful field sets**, not as a contract; blueprint rules govern IDs, money, tenancy, time zones and auditability.
 
-`quick-bite-core-service` owns **one PostgreSQL database**, with one schema per module (`identity`, `memberships`, `tenancy`, `catalog`). No other service reads it; no cart, order or payment tables exist here (§9.1, §8.1). All IDs are **UUIDv7** (not bigint); tenant-owned rows carry `tenant_id` and `country_code`.
+`quick-bite-core-service` owns **one PostgreSQL database**, with one schema per module (`identity`, `memberships`, `tenancy`, `catalog`). No other service reads it; no cart, order or payment tables exist here (§9.1, §8.1). All IDs are **UUIDv7 generated in the app** (blueprint §9.1 — never BIGINT serial); tenant-owned rows carry `tenant_id` and `country_code`.
+
+**Timestamp convention:** mutable entities have `created_at` + `updated_at`; immutable junction / append-only tables (`role_permissions`, `member_restaurant_accesses`, `member_branch_accesses`, `password_resets`, `refresh_tokens`, `invites`, `audit_log`) have `created_at` only — no `updated_at`.
+
+**FK convention:** every drawn relationship is a real PostgreSQL foreign key, except the documented exceptions: `invites.scope_ids uuid[]` (pre-acceptance snapshot, no direct FKs) and `audit_log.actor_id` / `tenant_id` (append-only audit must survive user/tenant deletion).
 
 ## 1. Entity relationships (drawn tables + connections)
 
@@ -75,6 +79,8 @@ erDiagram
 
 ### 1.2 Access control (`memberships` schema)
 
+`USERS` and `TENANTS` are **anchor entities** here (no repeated column blocks): `USERS` is fully defined in 1.1, `TENANTS` in 1.3. The user↔tenant relation is **many-to-many through `MEMBERSHIPS`** (a customer has no membership; a staff member can belong to multiple tenants).
+
 ```mermaid
 erDiagram
     USERS ||--o{ MEMBERSHIPS : "has"
@@ -88,23 +94,11 @@ erDiagram
     MEMBERSHIPS ||--o{ MEMBER_RESTAURANT_ACCESSES : "scopes"
     MEMBERSHIPS ||--o{ MEMBER_BRANCH_ACCESSES : "scopes"
 
-    USERS {
-        uuid id PK
-        varchar email UK
-        varchar name
-    }
-    TENANTS {
-        uuid id PK
-        varchar name
-        char country_code
-        varchar status
-        timestamptz created_at
-        timestamptz updated_at
-    }
     ROLES {
         uuid id PK
         varchar name UK
         varchar scope_level
+        timestamptz created_at
     }
     PERMISSIONS {
         uuid id PK
@@ -120,7 +114,7 @@ erDiagram
     MEMBERSHIPS {
         uuid id PK
         uuid user_id FK
-        uuid tenant_id
+        uuid tenant_id FK
         uuid role_id FK
         varchar status
         timestamptz revoked_at
@@ -129,17 +123,17 @@ erDiagram
     }
     MEMBER_RESTAURANT_ACCESSES {
         uuid membership_id PK,FK
-        uuid restaurant_id PK
+        uuid restaurant_id PK,FK
         timestamptz created_at
     }
     MEMBER_BRANCH_ACCESSES {
         uuid membership_id PK,FK
-        uuid branch_id PK
+        uuid branch_id PK,FK
         timestamptz created_at
     }
     INVITES {
         uuid id PK
-        uuid tenant_id
+        uuid tenant_id FK
         varchar email
         uuid role_id FK
         varchar scope_type
@@ -152,7 +146,7 @@ erDiagram
     }
 ```
 
-`MEMBER_RESTAURANT_ACCESSES.restaurant_id` and `MEMBER_BRANCH_ACCESSES.branch_id` reference `RESTAURANTS` / `BRANCHES` in diagram 1.3.
+`MEMBER_RESTAURANT_ACCESSES.restaurant_id` and `MEMBER_BRANCH_ACCESSES.branch_id` are real FKs to `RESTAURANTS` / `BRANCHES` in diagram 1.3. **Intentional exception:** `INVITES.scope_ids uuid[]` has no direct FKs — it is a pre-acceptance snapshot of restaurant/branch ids (the invite exists before membership/scope rows do); on acceptance it is validated and converted into explicit FK-backed access rows.
 
 ### 1.3 Tenancy & catalog (`tenancy` + `catalog` schemas)
 
@@ -212,7 +206,7 @@ erDiagram
     }
     BRANCH_HOURS {
         uuid id PK
-        uuid tenant_id
+        uuid tenant_id FK
         uuid branch_id FK
         smallint day_of_week
         time opens_at
@@ -222,7 +216,7 @@ erDiagram
     }
     DELIVERY_ZONES {
         uuid id PK
-        uuid tenant_id
+        uuid tenant_id FK
         uuid branch_id FK
         varchar zone_type
         integer radius_meters
@@ -230,7 +224,7 @@ erDiagram
     }
     MENUS {
         uuid id PK
-        uuid tenant_id
+        uuid tenant_id FK
         uuid restaurant_id FK
         varchar name_ar
         varchar name_en
@@ -241,7 +235,7 @@ erDiagram
     }
     PRODUCT_CATEGORIES {
         uuid id PK
-        uuid tenant_id
+        uuid tenant_id FK
         uuid restaurant_id FK
         uuid menu_id FK
         varchar name_ar
@@ -251,7 +245,7 @@ erDiagram
     }
     PRODUCTS {
         uuid id PK
-        uuid tenant_id
+        uuid tenant_id FK
         uuid restaurant_id FK
         uuid category_id FK
         varchar name_ar
@@ -267,7 +261,7 @@ erDiagram
     }
     PRODUCT_BRANCH_DETAILS {
         uuid id PK
-        uuid tenant_id
+        uuid tenant_id FK
         uuid branch_id FK
         uuid product_id FK
         bigint price_minor
@@ -295,7 +289,7 @@ Key columns (blueprint rules applied to the reference field sets):
 - **`password_resets`**: `id`, `user_id`, `otp_hash` (keyed hash with server-side secret — never plaintext), `expires_at` (5 min), `created_at`, `consumed_at` (single-use).
 - **`refresh_tokens`**: `id`, `user_id`, `token_family_id`, `token_hash`, `expires_at`, `revoked_at`, `created_at`.
 - **`invites`**: `id` (UUIDv7), `tenant_id`, `email`, `role_id`, `scope_type` (`TENANT`, `RESTAURANT`, `BRANCH`), `scope_ids uuid[]` (snapshot of restaurant/branch ids, converted to explicit access rows on acceptance), `token_hash` (never plaintext), `expires_at` (72 h), `consumed_at`, `invited_by` (user_id), `created_at`. Single-use conditional claim; no self-signup into a tenant without an invite.
-- **`roles`**: `id`, `name`, `scope_level` (`TENANT`, `RESTAURANT`, `BRANCH`).
+- **`roles`**: `id`, `name`, `scope_level` (`TENANT`, `RESTAURANT`, `BRANCH`), `created_at`.
 - **`permissions`**: `id`, `resource`, `action` (derived string `resource:action`, e.g. `menu:write`), `created_at`.
 - **`role_permissions`**: `role_id`, `permission_id`, `created_at` — PK `(role_id, permission_id)`.
 - **`memberships`**: `id`, `user_id`, `tenant_id`, `role_id`, `status` (`ACTIVE`, `REVOKED`), `revoked_at`, `created_at`, `updated_at`.

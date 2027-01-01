@@ -41,7 +41,8 @@ src/app/ → src/lib/ → src/pkg/     (downward only, enforced by test/architec
 - **Money:** `bigint` integer minor units + `currency char(3)` (`EGP`/`SAR`/`AED`). Floats and decimal money are forbidden.
 - **Time:** UTC `timestamptz`; every branch stores an IANA `time_zone` (`Africa/Cairo`, etc.); never hard-code offsets.
 - **Tenancy:** tenant-owned rows carry `tenant_id` + `country_code`. RLS `SET LOCAL` is a second wall added in a hardening step. No partitioning in this service.
-- **ORMs prohibited:** Knex over PostgreSQL only. Schema source of truth: `docs/06-erd/erd.md` + `docs/06-erd/database-schema.md`. Implement via versioned `src/migrations/` (order: `create_schemas` → `identity` → `memberships` → `tenancy` → `catalog`); never create tables manually in Postgres.
+- **ORMs prohibited:** Knex over PostgreSQL only. Schema source of truth: `docs/06-erd/erd.md` + `docs/06-erd/database-schema.md`. Implement via versioned `src/migrations/` in FK-safe order: `create_schemas` → `identity` → `tenancy` → `memberships` → `catalog`; never create tables manually in Postgres.
+- **Timestamps & FKs:** mutable entities get `created_at` + `updated_at`; immutable junction/append-only tables get `created_at` only. Every drawn relationship is a real FK except `invites.scope_ids uuid[]` (pre-acceptance snapshot) and `audit_log.actor_id`/`tenant_id` (append-only must survive deletions).
 - Repositories own SQL with explicit column projections and `row → entity` mappers; never start transactions. Services own transactions, short-lived, Read Committed, no external API inside a transaction, consistent lock order, retry `40P01`/`40001`.
 - Every query must be supported by an index (see `database-schema.md` §4); no N+1, no unbounded `SELECT *`.
 

@@ -14,9 +14,11 @@ Part of [`erd.md`](erd.md) index · Physical types in [`database-schema.md`](dat
 Not because a tenant *is* a membership — because **a tenant has many memberships (its staff)**. The relation between `USERS` and `TENANTS` is **many-to-many**, resolved through `MEMBERSHIPS`:
 
 ```
-USERS  ──<  MEMBERSHIPS  >──  TENANTS
-  1 user can work for 1+ tenants        1 tenant has 1+ staff users
-  a customer has 0 memberships
+USERS  ||--o{  MEMBERSHIPS  }o--||  TENANTS
+
+USERS (1)        → 0..* MEMBERSHIPS   (a customer has 0 memberships)
+TENANTS (1)      → 0..* MEMBERSHIPS   (a tenant has many staff memberships)
+MEMBERSHIPS (*)  → exactly 1 USERS + exactly 1 TENANTS
 ```
 If we put `tenant_id` directly on `users`, one user could belong to only one restaurant organization and a customer couldn't exist without a tenant. That's why the separate table exists (blueprint §2: `user -> membership(tenant, role, scope) -> role -> permissions`).
 

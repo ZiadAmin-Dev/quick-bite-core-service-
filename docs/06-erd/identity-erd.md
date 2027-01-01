@@ -56,6 +56,7 @@ erDiagram
     }
     AUDIT_LOG {
         uuid id PK
+        varchar actor_type
         uuid actor_id FK
         uuid tenant_id
         varchar action
@@ -137,7 +138,8 @@ erDiagram
 | Column | Type | Null / Default | Key | Allowed values / notes |
 |---|---|---|---|---|
 | `id` | `uuid` | NOT NULL | PK | UUIDv7 |
-| `actor_id` | `uuid` | nullable | FK → `users.id ON DELETE SET NULL` | NULL for system actors or users deleted later; audit survives deletion |
+| `actor_type` | `varchar(16)` | NOT NULL | | Enum: `USER` (human account), `SYSTEM` (worker/job), `GUEST` (pre-auth/anonymous). Explicitly explains a NULL `actor_id` |
+| `actor_id` | `uuid` | nullable | FK → `users.id ON DELETE SET NULL` | Set when `actor_type = USER`; NULL for `SYSTEM`/`GUEST`. `SET NULL` is a fallback for hard erasure (soft delete keeps `users` rows, so it rarely fires) |
 | `tenant_id` | `uuid` | nullable | — *(intentional no-FK)* | Append-only audit must survive tenant deletion |
 | `action` | `varchar(120)` | NOT NULL | | Dotted event name, e.g. `tenant.approve`, `member.invite`, `password.reset` |
 | `target_type` | `varchar(100)` | NOT NULL | | Polymorphic entity name: `user`, `tenant`, `branch`, `product`, … |

@@ -43,7 +43,7 @@ Order follows the blueprint's "Documentation before code" sequence (§20).
 | 3 | [`03-nfr-and-capacity/nfr-and-capacity.md`](03-nfr-and-capacity/nfr-and-capacity.md) | Done — targets + assumptions |
 | 4 | [`04-c4-diagrams/c4-diagrams.md`](04-c4-diagrams/c4-diagrams.md) | Done — L1/L2/L3 |
 | 5 | [`05-domain-model/domain-model.md`](05-domain-model/domain-model.md) | Done — contexts, language, invariants |
-| 6 | [`06-erd/erd.md`](06-erd/erd.md) · [`06-erd/database-schema.md`](06-erd/database-schema.md) | Done — relationships + physical schema (columns, types, indexes, migration order) |
+| 6 | [`06-erd/erd.md`](06-erd/erd.md) (index) · [`identity-erd.md`](06-erd/identity-erd.md) · [`memberships-erd.md`](06-erd/memberships-erd.md) · [`tenancy-catalog-erd.md`](06-erd/tenancy-catalog-erd.md) · [`database-schema.md`](06-erd/database-schema.md) | Done — 3 drawn ERDs with per-column explanations + physical schema |
 | 7 | [`07-state-machines/state-machines.md`](07-state-machines/state-machines.md) | Done — tenant, branch, availability |
 | 8 | [`08-api-contracts/rest/README.md`](08-api-contracts/rest/README.md) | Done — 7 domain contract docs covering all endpoints |
 | 9 | [`09-adr/`](09-adr/) | 6 of 11 first ADRs done (see below) |
